@@ -1,0 +1,202 @@
+---
+title: "Get started with dsarima"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Get started with dsarima}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7.5, fig.height = 3.8,
+                      out.width = "100%", dpi = 96)
+```
+
+dsarima fits **double seasonal ARIMA models**, the Box–Jenkins model for
+series with a daily cycle inside a weekly one, such as hourly electricity
+demand, call arrivals or pedestrian counts. With $s_1$ observations per day,
+$s_2$ per week and the differencing operators $\nabla = 1 - B$ and
+$\nabla_s = 1 - B^{s}$, the model is
+
+$$
+\begin{aligned}
+&\phi_p(B)\,\Phi_{P_1}(B^{s_1})\,\Omega_{P_2}(B^{s_2})\;
+  \nabla^{d}\,\nabla_{s_1}^{D_1}\,\nabla_{s_2}^{D_2}\,Y_t \\
+&\qquad = \theta_q(B)\,\Theta_{Q_1}(B^{s_1})\,\Psi_{Q_2}(B^{s_2})\,a_t ,
+\end{aligned}
+$$
+
+with one autoregressive and one moving average factor for each period:
+
+$$
+\begin{aligned}
+\phi_p(B) &= 1 - \phi_1 B - \cdots - \phi_p B^{p}, &
+\theta_q(B) &= 1 + \theta_1 B + \cdots + \theta_q B^{q}, \\
+\Phi_{P_1}(B^{s_1}) &= 1 - \Phi_1 B^{s_1} - \cdots, &
+\Theta_{Q_1}(B^{s_1}) &= 1 + \Theta_1 B^{s_1} + \cdots, \\
+\Omega_{P_2}(B^{s_2}) &= 1 - \Omega_1 B^{s_2} - \cdots, &
+\Psi_{Q_2}(B^{s_2}) &= 1 + \Psi_1 B^{s_2} + \cdots .
+\end{aligned}
+$$
+
+The parameters are estimated by conditional least squares, with the residual
+recursion and its exact Jacobian computed in C++, so a model for twelve weeks
+of hourly data is fitted in milliseconds. This vignette walks through a
+complete Box–Jenkins analysis; the articles on the
+[package website](https://novrisuhermi.github.io/dsarima/) explain the method
+and show how well `auto.dsarima()` finds the right model.
+
+## Installation
+
+```r
+# install.packages("pak")
+pak::pak("novrisuhermi/dsarima")
+```
+
+## The data
+
+`elec_vic` holds twelve weeks of hourly electricity demand in Victoria,
+Australia. Like every data set of the package it carries its seasonal periods
+(24 and 168) and its time stamps, so plots have a time axis in dates.
+
+```{r data, message = FALSE, fig.height = 5}
+library(dsarima)
+library(ggplot2)
+seasonal_strength(elec_vic, transform = "log")
+autoplot(seasonal_strength(elec_vic, transform = "log"))
+```
+
+Both cycles are strong (seasonal strength above 0.64), which suggests a
+seasonal difference at both periods.
+
+## Identification
+
+`ds_identify()` summarises the working series, here the differenced
+logarithms, and checks it for white noise; its plot marks the multiples of
+both periods.
+
+```{r identify, fig.height = 4.6}
+idf <- ds_identify(log(elec_vic), d = 1, D = c(1, 1), lag.max = 400, plot = FALSE)
+idf
+autoplot(idf)
+```
+
+The spikes at lags 1, 24 and 168 with their neighbours are the signature of
+the double seasonal airline model, whose theoretical autocorrelations have the
+same "satellite" lags:
+
+```{r theory}
+r <- ds_acf_theory(period = c(24, 168), ma = -0.4, sma = list(-0.6, -0.5),
+                   lag.max = 200, plot = FALSE)
+round(r[c(1, 23, 24, 25, 143, 144, 145, 168, 192, 193)], 3)
+```
+
+## Estimation
+
+```{r fit}
+fit <- dsarima(elec_vic, order = c(0, 1, 1),
+               seasonal = list(c(0, 1, 1), c(0, 1, 1)), transform = "log")
+fit
+```
+
+Written out in full, with the moving average factors and the three
+differences multiplied out, the fitted model is one explicit equation. Its
+coefficients carry their own signs, so it reads the same whichever sign
+convention the factors are written in:
+
+```{r equation}
+fit$equation
+```
+
+The classic Box–Jenkins report adds the t tests, the correlations of the
+estimates, the Ljung–Box check of the residuals, the normality tests, the
+estimated factors (moving average coefficients follow the Box–Jenkins sign
+convention $1 - \theta_1 B$) and the same explicit equation:
+
+```{r classic}
+summary(fit, style = "classic")
+```
+
+For a manuscript, `summary(fit, style = "latex")` (or `ds_latex()`) gives
+the explicit equation as a numbered LaTeX equation (it needs
+`\usepackage{amsmath}`) and the same results as booktabs tables:
+
+```{r latex}
+summary(fit, style = "latex")
+```
+
+## Diagnostic checking
+
+`ds_check()` collects the three groups of tests with a decision for each:
+t tests of the coefficients, Ljung–Box tests at the short and the seasonal
+lags, and the Jarque–Bera, Shapiro–Wilk and Anderson–Darling tests of
+normality.
+
+```{r check}
+ds_check(fit)
+```
+
+The residuals are still autocorrelated. `overfit()` adds one term to each of
+the six factors in turn:
+
+```{r overfit}
+overfit(fit)[, c("added", "estimate", "t.value", "p.value", "dSBC")]
+```
+
+The extra non-seasonal and daily terms are significant and lower SBC, the
+weekly ones are not, so the model can be extended.
+
+## Automatic modelling
+
+`auto.dsarima()` (also available as `auto_dsarima()`) chooses the differences
+and searches all $3 \times 3 \times 2^4 = 144$ combinations of the orders in a
+few seconds:
+
+```{r auto}
+system.time(fit2 <- auto.dsarima(elec_vic, transform = "log"))
+fit2
+head(fit2$selection[, c("model", "k", "SBC", "n.insig", "LB.p")])
+```
+
+In a simulation study with six known models, `auto.dsarima()` recovered the
+exact model in 117 of 120 series; see the article *Automatic modelling* on
+the website.
+
+```{r check2, fig.height = 5}
+ds_check(fit2)$verdict
+tidy(fit2)
+autoplot(fit2)
+```
+
+## Forecasting
+
+Forecasts follow from the difference equation, and their standard errors
+from the $\psi$-weights of the full model,
+$\mathrm{SE}_h = \hat\sigma_a\big(\sum_{j<h}\psi_j^2\big)^{1/2}$; on the log
+scale the forecasts and the interval limits are transformed back.
+
+```{r forecast}
+fc <- forecast(fit2, h = 48)
+autoplot(fc, n.history = 336)
+tidy(fc)
+```
+
+All plots are ggplot2 objects and all tables are tibbles, so they can be
+modified, combined and exported with the usual tools:
+
+```{r ggplot}
+autoplot(fc, n.history = 168) +
+  labs(title = "Electricity demand in Victoria, next two days") +
+  theme_dsarima(base_size = 12)
+```
+
+## Further features
+
+* Regression with seasonal ARIMA errors through `xreg`; the regressors are
+  differenced like the series.
+* Subset models through `ar.lags` and `ma.lags`.
+* Any number of seasonal periods in `period`.
+* Simulation with `dsarima_sim()` and `simulate()`.
+* `conditioning = "css"` follows the convention of
+  `arima(method = "CSS")`; the default `"zero"` sets the pre-sample values to
+  zero so that every differenced observation has a residual.

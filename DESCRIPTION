@@ -1,0 +1,62 @@
+Package: dsarima
+Type: Package
+Title: Double Seasonal ARIMA Models by Conditional Least Squares
+Version: 0.1.0
+Authors@R: c(
+    person("Novri", "Suhermi", email = "novri.suhermi@its.ac.id",
+           role = c("aut", "cre", "cph"), comment = c(ORCID = "0000-0002-8016-5803")),
+    person("Suhartono", role = "aut", comment = c(ORCID = "0000-0002-4194-7220")),
+    person("Aditya Rasyiid", "Ariant", role = "aut"),
+    person("Andra Eka", "Wijayanti", role = "aut"),
+    person("Mohammad Imam", "Mahmudin", role = "aut"),
+    person("Hollyviar Resnias Putri", "Zalukhu", role = "aut"),
+    person("Dimas Wahyu", "Saputra", role = "aut"))
+Description: Box-Jenkins modelling of time series with two or more nested seasonal
+    cycles, such as hourly data with a daily and a weekly cycle, with
+    multiplicative seasonal ARIMA models (Taylor, 2003)
+    <doi:10.1057/palgrave.jors.2601589>, following the methodology of Box,
+    Jenkins, Reinsel and Ljung (2015, ISBN:978-1-118-67502-1). Parameters are
+    estimated by conditional least squares: the residual recursion and its
+    exact Jacobian are computed in compiled code over the non-zero lags only
+    and minimised by the Levenberg-Marquardt algorithm, so that models with
+    seasonal periods of several hundred observations are fitted in
+    milliseconds. Results can be printed as a classic Box-Jenkins report with
+    t tests, AIC and SBC, correlations of the estimates, Ljung-Box and
+    normality tests and the fitted model written out as one explicit
+    equation, or as a 'LaTeX' equation and tables for manuscripts. The
+    package also provides identification tools (sample and theoretical
+    autocorrelations at the seasonal and satellite lags, seasonal strength
+    from a multiple seasonal decomposition), automatic modelling with an
+    exhaustive order search, overfitting checks, regression with seasonal
+    ARIMA errors, subset models, forecasting with prediction intervals,
+    simulation, 'ggplot2' graphics, tidy summaries and example data sets with
+    daily and weekly seasonality.
+License: GPL-3
+URL: https://novrisuhermi.github.io/dsarima/,
+        https://github.com/novrisuhermi/dsarima
+BugReports: https://github.com/novrisuhermi/dsarima/issues
+Depends: R (>= 4.0.0)
+Imports: generics, ggplot2 (>= 3.4.0), Rcpp (>= 1.0.10), stats, tibble,
+        utils
+LinkingTo: Rcpp
+Suggests: knitr, rmarkdown, testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Config/Needs/website: pkgdown
+Encoding: UTF-8
+LazyData: true
+LazyDataCompression: xz
+RoxygenNote: 7.3.1
+NeedsCompilation: yes
+Packaged: 2026-12-01 10:49:19 UTC; nsuhermi
+Author: Novri Suhermi [aut, cre, cph] (ORCID:
+    <https://orcid.org/0000-0002-8016-5803>),
+  Suhartono [aut] (ORCID: <https://orcid.org/0000-0002-4194-7220>),
+  Aditya Rasyiid Ariant [aut],
+  Andra Eka Wijayanti [aut],
+  Mohammad Imam Mahmudin [aut],
+  Hollyviar Resnias Putri Zalukhu [aut],
+  Dimas Wahyu Saputra [aut]
+Maintainer: Novri Suhermi <novri.suhermi@its.ac.id>
+Repository: CRAN
+Date/Publication: 2026-12-29 13:20:08 UTC
